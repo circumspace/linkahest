@@ -17,8 +17,12 @@ object TrackingCleaner {
         // YouTube
         "feature", "si", "pp", "ref", "ref_",
         
-        // Twitter/X
+        // X/Twitter
         "t", "s", "ref_src", "ref_url",
+
+        // Reddit
+        "share_id", "rdt", "correlation_id", "ref_campaign", "ref_source",
+        "_branch_match_id", "_branch_referrer", "\$deep_link",
         
         // Microsoft
         "msclkid", "ocid",
@@ -99,9 +103,7 @@ object TrackingCleaner {
                     null
                 }
             }
-            .filter { (key, _) -> 
-                !TRACKING_PARAMS.contains(key.lowercase()) 
-            }
+            .filterNot { (key, _) -> isTrackingParameter(key) }
         
         if (params.isEmpty()) return null
         
@@ -110,6 +112,11 @@ object TrackingCleaner {
         }
     }
     
+    private fun isTrackingParameter(key: String): Boolean {
+        val normalized = key.lowercase()
+        return normalized in TRACKING_PARAMS || normalized.startsWith("utm_")
+    }
+
     private fun cleanFragment(fragment: String?): String? {
         if (fragment.isNullOrBlank()) return fragment
         

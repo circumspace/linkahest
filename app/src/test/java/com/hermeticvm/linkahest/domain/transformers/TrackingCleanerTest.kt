@@ -34,4 +34,15 @@ class TrackingCleanerTest {
             TrackingCleaner.cleanUrl(url)
         )
     }
+
+    @Test
+    fun removesRedditShareTrackingAndAnyUtmKey() {
+        val url = "https://www.reddit.com/r/privacy/comments/1yfxmxh/thread/" +
+            "?utm_source=share&utm_medium=android_app&utm_name=androidcss&utm_term=1&share_id=XYZ&context=3"
+
+        assertEquals(
+            "https://www.reddit.com/r/privacy/comments/1yfxmxh/thread/?context=3",
+            TrackingCleaner.cleanUrl(url)
+        )
+    }
 }

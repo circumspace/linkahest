@@ -16,6 +16,14 @@ class MediumTransformer(
         "m.medium.com"
     )
 
+    private val mediumServiceHosts = setOf(
+        "help.medium.com",
+        "policy.medium.com",
+        "blog.medium.com",
+        "cdn-images-1.medium.com",
+        "miro.medium.com"
+    )
+
     override fun canTransform(url: String): Boolean {
         return try {
             isMediumHost(URI(url))
@@ -59,6 +67,7 @@ class MediumTransformer(
     }
 
     private fun isMediumHost(uri: URI): Boolean {
-        return mediumHosts.contains(uri.host?.lowercase())
+        val host = uri.host?.lowercase() ?: return false
+        return host in mediumHosts || (host.endsWith(".medium.com") && host !in mediumServiceHosts)
     }
 }

@@ -164,6 +164,20 @@ class PlatformTransformerTest {
     }
 
     @Test
+    fun convertsMediumAuthorSubdomainArticlesToScribe() = runTest {
+        val transformer = MediumTransformer { "scribe.example" }
+
+        assertEquals(
+            "https://scribe.example/i-benchmarked-mutex-vs-channels-85d775a5a2b0",
+            transformer.transform(
+                "https://renaldid.medium.com/i-benchmarked-mutex-vs-channels-85d775a5a2b0?source=rss------programming-5",
+                TransformationOptions.MEDIUM_SCRIBE
+            )
+        )
+        assertFalse(transformer.canTransform("https://miro.medium.com/v2/resize:fit:1400/image.png"))
+    }
+
+    @Test
     fun mediumOnlyOffersScribeConversion() {
         val transformer = MediumTransformer { "farside.link/scribe" }
         val options = transformer.getTransformationOptions("https://medium.com/@ftrain/story")
