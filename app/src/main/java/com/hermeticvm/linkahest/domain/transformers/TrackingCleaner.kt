@@ -18,7 +18,7 @@ object TrackingCleaner {
         "feature", "si", "pp", "ref", "ref_",
         
         // X/Twitter
-        "t", "s", "ref_src", "ref_url",
+        "ref_src", "ref_url",
 
         // Reddit
         "share_id", "rdt", "correlation_id", "ref_campaign", "ref_source",
@@ -28,7 +28,7 @@ object TrackingCleaner {
         "msclkid", "ocid",
         
         // Instagram
-        "igshid",
+        "igshid", "igsh",
         
         // LinkedIn
         "li_fat_id",
@@ -49,6 +49,21 @@ object TrackingCleaner {
         "device", "matchtype", "network", "target", "adgroupid"
     )
     
+    private val X_HOSTS = setOf("x.com", "twitter.com", "mobile.x.com", "mobile.twitter.com")
+    private val X_PARAMS = setOf("t", "s")
+
+    private val TIKTOK_PARAMS = setOf(
+        "_t", "_r", "is_from_webapp", "is_copy_url", "sender_device", "sender_web_id",
+        "share_app_id", "share_link_id", "share_item_id", "sec_user_id", "u_code", "tt_from"
+    )
+
+    private val SUBSTACK_PARAMS = setOf(
+        "r", "triedredirect", "showwelcomeonshare", "publication_id", "post_id",
+        "isfreemail", "_src_ref", "action", "token", "j"
+    )
+    private val SUBSTACK_MARKERS = setOf("triedredirect", "showwelcomeonshare")
+    private val SUBSTACK_POST_PATH = Regex("""^/pub/([^/]+)/p/([^/]+)/?$""")
+
     private val CLOAKED_PATH_PATTERNS = listOf(
         Regex("""/(?:l|r|go|out|track|clk)/(https?://.+)$"""),
         Regex("""/(?:redirect|redir)/(https?://.+)$"""),
@@ -65,10 +80,10 @@ object TrackingCleaner {
             cleanedUrl = resolveRedirects(cleanedUrl)
             
             // Step 2: Parse and clean the URL
-            val uri = Uri.parse(cleanedUrl)
+            val uri = canonicalize(Uri.parse(cleanedUrl))
             
             // Step 3: Clean query parameters
-            val cleanQuery = cleanQueryParameters(uri.query)
+            val cleanQuery = cleanQueryParameters(uri.host?.lowercase(), uri.query)
             
             // Step 4: Clean fragment
             val cleanFragment = cleanFragment(uri.fragment)
@@ -89,7 +104,47 @@ object TrackingCleaner {
         return url
     }
     
-    private fun cleanQueryParameters(query: String?): String? {
+    private fun canonicalize(uri: Uri): Uri {
+        val host = uri.host?.lowercase() ?: return uri
+        val path = uri.path.orEmpty()
+        if (host == "open.substack.com") {
+            val match = SUBSTACK_POST_PATH.find(path) ?: return uri
+            val (publication, post) = match.destructured
+            return uri.buildUpon()
+                .scheme("https")
+                .encodedAuthority("$publication.substack.com")
+                .path("/p/$post")
+                .build()
+        }
+        if (isSubstackHost(host) && path.trimEnd('/') == "/app-link/post") {
+            val postId = uri.getQueryParameter("post_id")?.takeIf { it.all(Char::isDigit) } ?: return uri
+            return uri.buildUpon()
+                .scheme("https")
+                .encodedAuthority("substack.com")
+                .path("/home/post/p-$postId")
+                .build()
+        }
+        return uri
+    }
+
+    private fun isSubstackHost(host: String): Boolean =
+        host == "substack.com" || host.endsWith(".substack.com")
+
+    private fun isTikTokHost(host: String): Boolean =
+        host == "tiktok.com" || host.endsWith(".tiktok.com")
+
+    private fun hostTrackingParameters(host: String?, keys: Set<String>): Set<String> {
+        if (host == null) return emptySet()
+        return when {
+            host in X_HOSTS || host.removePrefix("www.") in X_HOSTS -> X_PARAMS
+            isTikTokHost(host) -> TIKTOK_PARAMS
+            isSubstackHost(host) -> SUBSTACK_PARAMS
+            keys.any { it in SUBSTACK_MARKERS } -> SUBSTACK_MARKERS + "r"
+            else -> emptySet()
+        }
+    }
+
+    private fun cleanQueryParameters(host: String?, query: String?): String? {
         if (query.isNullOrBlank()) return query
         
         val params = query.split('&')
@@ -103,11 +158,13 @@ object TrackingCleaner {
                     null
                 }
             }
-            .filterNot { (key, _) -> isTrackingParameter(key) }
+        val hostParams = hostTrackingParameters(host, params.map { it.first.lowercase() }.toSet())
+        val kept = params
+            .filterNot { (key, _) -> isTrackingParameter(key) || key.lowercase() in hostParams }
         
-        if (params.isEmpty()) return null
-        
-        return params.joinToString("&") { (key, value) ->
+        if (kept.isEmpty()) return null
+
+        return kept.joinToString("&") { (key, value) ->
             "${URLEncoder.encode(key, "UTF-8")}=${URLEncoder.encode(value, "UTF-8")}"
         }
     }
@@ -143,8 +200,8 @@ object TrackingCleaner {
         // Rebuild the cleaned URL
         val builder = Uri.Builder()
             .scheme(uri.scheme)
-            .authority(uri.authority)
-            .path(uri.path)
+            .encodedAuthority(uri.encodedAuthority)
+            .encodedPath(uri.encodedPath)
         
         if (!cleanQuery.isNullOrBlank()) {
             builder.encodedQuery(cleanQuery)

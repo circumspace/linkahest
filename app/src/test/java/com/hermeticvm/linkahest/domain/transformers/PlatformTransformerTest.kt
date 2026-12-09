@@ -20,6 +20,23 @@ class PlatformTransformerTest {
     }
 
     @Test
+    fun keepsYouTubeStartTimeOnInvidious() = runTest {
+        val transformer = YouTubeTransformer { "inv.example" }
+
+        assertEquals(
+            "https://inv.example/watch?v=dQw4w9WgXcQ&t=42",
+            transformer.transform("https://youtu.be/dQw4w9WgXcQ?si=abc&t=42", TransformationOptions.YOUTUBE_INVIDIOUS)
+        )
+        assertEquals(
+            "https://inv.example/watch?v=dQw4w9WgXcQ&t=1m30s",
+            transformer.transform(
+                "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m30s",
+                TransformationOptions.YOUTUBE_INVIDIOUS
+            )
+        )
+    }
+
+    @Test
     fun convertsYouTubeToConfiguredInvidiousInstance() = runTest {
         val transformer = YouTubeTransformer { "farside.link/invidious" }
 

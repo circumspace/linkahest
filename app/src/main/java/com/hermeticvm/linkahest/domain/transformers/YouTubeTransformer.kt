@@ -61,11 +61,18 @@ class YouTubeTransformer(
 
             val cleanUri = URI(TrackingCleaner.cleanUrl(url))
             val videoId = extractVideoId(cleanUri) ?: return url
-            "https://${getInvidiousInstance()}/watch?v=$videoId"
+            val start = queryParameter(cleanUri, "t")?.takeIf { START_TIME.matches(it) }
+            "https://${getInvidiousInstance()}/watch?v=$videoId" + (start?.let { "&t=$it" } ?: "")
         } catch (e: Exception) {
             url
         }
     }
+
+    private fun queryParameter(uri: URI, name: String): String? =
+        uri.rawQuery?.split("&")
+            ?.firstOrNull { it.startsWith("$name=") }
+            ?.substringAfter("=")
+            ?.let { URLDecoder.decode(it, "UTF-8") }
 
     private fun isYouTubeHost(uri: URI): Boolean {
         return uri.host?.lowercase() in youtubeHosts
@@ -106,5 +113,9 @@ class YouTubeTransformer(
             ?.removePrefix(prefix)
             ?.substringBefore('/')
             ?.takeIf { it.isNotBlank() }
+    }
+
+    private companion object {
+        val START_TIME = Regex("""^\d+[hms]?(\d+[ms])?(\d+s)?$""")
     }
 }
