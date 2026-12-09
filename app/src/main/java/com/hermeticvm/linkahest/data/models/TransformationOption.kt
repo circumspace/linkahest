@@ -16,7 +16,7 @@ object TransformationOptions {
     
     val TWITTER_NITTER = TransformationOption(
         type = "twitter_nitter",
-        label = "Twitter to Nitter", 
+        label = "X / Twitter to Nitter",
         description = "Convert to privacy-focused Nitter instance"
     )
     
@@ -28,8 +28,8 @@ object TransformationOptions {
 
     val MEDIUM_SCRIBE = TransformationOption(
         type = "medium_scribe",
-        label = "Medium to privacy frontend",
-        description = "Convert to a privacy-focused Medium frontend"
+        label = "Medium to Scribe",
+        description = "Convert to privacy-focused Scribe instance"
     )
 
 }

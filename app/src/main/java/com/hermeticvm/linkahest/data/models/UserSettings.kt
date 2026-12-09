@@ -10,6 +10,8 @@ data class UserSettings(
     val selectedScribeInstance: String = DefaultInstances.SCRIBE_INSTANCES.first(),
     val customScribeInstance: String = "",
     val themeMode: String = ThemeModes.SYSTEM,
+    val pureBlackDark: Boolean = false,
+    val dynamicColor: Boolean = true,
     val historyEnabled: Boolean = false
 )
 
@@ -19,32 +21,37 @@ object ThemeModes {
     const val DARK = "dark"
 }
 
+const val CUSTOM_INSTANCE = "custom"
+
 object DefaultInstances {
-    // Source: https://codeberg.org/mv12star/shitter/wiki/Instances
+    // Sources: https://xnotme.com, https://status.d420.de
     val NITTER_INSTANCES = listOf(
-        "xxcancel.com",
-        "nitter.click",
-        "nitter.meowing.monster",
-        "nitter.xitter.cc"
+        "xnotme.com",
+        "shitter.thepixora.com",
+        "nitter.mie.foundation",
+        "xitter.cf",
+        "nitter.tiekoetter.com",
+        "nitter.click"
     )
-    val NITTER_REDIRECTORS = setOf("xxcancel.com")
-    // list of instances: https://docs.invidious.io/instances/
+    val NITTER_REDIRECTORS = setOf("xnotme.com", "xxcancel.com")
+    // Source: https://api.invidious.io/instances.json
     val INVIDIOUS_INSTANCES = listOf(
-        "redirect.invidious.io",
+        "invidious.tiekoetter.com",
         "invidious.nerdvpn.de",
-        "inv.thepixora.com"
+        "inv.nadeko.net"
     )
-    // list of instances: https://github.com/redlib-org/redlib-instances/blob/main/instances.md
+    // Source: https://github.com/redlib-org/redlib-instances
     val REDLIB_INSTANCES = listOf(
         "red.artemislena.eu",
-        "redlib.privadency.com",
-        "redlib.nadeko.net",
-        "redlib.cow.rip",
         "safereddit.com",
-        "redlib.catsarch.com"
+        "redlib.utilibre.org",
+        "redlib.privadency.com",
+        "redlib.hbubli.cc",
+        "redlib.nadeko.net"
     )
+    // Source: https://git.sr.ht/~edwardloveall/scribe/tree/main/item/docs/instances.md
     val SCRIBE_INSTANCES = listOf(
-        "libmedium.batsense.net",
-        "scribe.rawbit.ninja"
+        "scribe.rawbit.ninja",
+        "libmedium.batsense.net"
     )
 }

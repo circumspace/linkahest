@@ -8,21 +8,22 @@ import org.junit.Test
 
 class DefaultInstancesTest {
     @Test
-    fun nitterInstancesUseRedirectorAsDefault() {
-        assertEquals(
-            listOf(
-                "xxcancel.com",
-                "nitter.click",
-                "nitter.meowing.monster",
-                "nitter.xitter.cc"
-            ),
-            DefaultInstances.NITTER_INSTANCES
-        )
+    fun nitterUsesRedirectorAsDefault() {
+        assertEquals("xnotme.com", DefaultInstances.NITTER_INSTANCES.first())
+        assertTrue(DefaultInstances.NITTER_INSTANCES.first() in DefaultInstances.NITTER_REDIRECTORS)
     }
 
     @Test
-    fun identifiesCurrentNitterRedirector() {
-        assertTrue(isRedirectingInstance("https://xxcancel.com/"))
+    fun identifiesNitterRedirectors() {
+        assertTrue(isRedirectingInstance("https://xnotme.com/"))
+        assertTrue(isRedirectingInstance("xxcancel.com"))
         assertFalse(isRedirectingInstance("twiiit.com"))
+    }
+
+    @Test
+    fun everyFrontendHasDistinctBuiltInInstances() {
+        Frontend.entries.forEach { frontend ->
+            assertEquals(frontend.instances.distinct(), frontend.instances)
+        }
     }
 }

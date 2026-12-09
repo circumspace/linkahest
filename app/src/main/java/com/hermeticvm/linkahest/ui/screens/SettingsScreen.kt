@@ -1,470 +1,472 @@
 package com.hermeticvm.linkahest.ui.screens
 
-import android.Manifest
+import android.content.ClipData
+import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
-import androidx.compose.foundation.layout.Column
+import android.widget.Toast
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Card
-import androidx.compose.material3.Button
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Contrast
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.hermeticvm.linkahest.data.models.DefaultInstances
+import com.hermeticvm.linkahest.R
+import com.hermeticvm.linkahest.data.models.Frontend
 import com.hermeticvm.linkahest.data.models.ThemeModes
+import com.hermeticvm.linkahest.ui.components.SectionHeader
+import com.hermeticvm.linkahest.ui.components.SegmentedGroup
+import com.hermeticvm.linkahest.ui.components.segmentedItemColors
+import com.hermeticvm.linkahest.ui.components.ShapedIcon
+import com.hermeticvm.linkahest.ui.components.icon
+import com.hermeticvm.linkahest.ui.components.shape
+import com.hermeticvm.linkahest.ui.theme.supportsDynamicColor
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+private const val SOURCE_URL = "https://github.com/circumspace/linkahest"
+private const val NOSTR_URL =
+    "https://njump.me/npub1rfw075gc6pc693w5v568xw4mnu7umlzpkfxmqye0cgxm7qw8tauqfck3t8"
+private const val LIGHTNING_ADDRESS = "hermeticvm@minibits.cash"
+private const val MONERO_ADDRESS =
+    "8AuPVyudY9hRedjkRzCisrDq5rnzbUvCTckcQr5dUaGWa1yzo77uMUP8LPpSQvPBbGEktHpPqkHFPdXuCYBEL6iz9kXAhFW"
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsScreen(
-    viewModel: SettingsViewModel = viewModel(),
-    onNavigateBack: () -> Unit = {}
+    viewModel: SettingsViewModel,
+    onNavigateBack: () -> Unit,
+    onOpenFrontend: (Frontend) -> Unit
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val instanceAvailability by viewModel.instanceAvailability.collectAsStateWithLifecycle()
-    val isCheckingInstances by viewModel.isCheckingInstances.collectAsStateWithLifecycle()
+    val settings by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var networkPermissionDenied by remember { mutableStateOf(false) }
-    var showNetworkPermissionExplanation by remember { mutableStateOf(false) }
-    val appSettingsLauncher = rememberLauncherForActivityResult(StartActivityForResult()) {
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.INTERNET
-        ) == PackageManager.PERMISSION_GRANTED
-        networkPermissionDenied = !granted
-        if (granted) viewModel.checkInstances()
-    }
-
-    if (showNetworkPermissionExplanation) {
-        AlertDialog(
-            onDismissRequest = { showNetworkPermissionExplanation = false },
-            title = { Text("Network access required") },
-            text = {
-                Text(
-                    "This system requires Network to be enabled manually after an app update adds it. Open App info, allow Network under Permissions, then return to Linkahest."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showNetworkPermissionExplanation = false
-                        appSettingsLauncher.launch(
-                            Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.parse("package:${context.packageName}")
-                            )
-                        )
-                    }
-                ) {
-                    Text("Open App info")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showNetworkPermissionExplanation = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var showSupport by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            LargeFlexibleTopAppBar(
                 title = { Text("Settings") },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
-                    }
-                }
+                navigationIcon = { BackButton(onNavigateBack) },
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
             )
         }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + 32.dp
+            )
         ) {
-            PrivacySettingsCard(
-                historyEnabled = uiState.historyEnabled,
-                onHistoryEnabledChange = viewModel::updateHistoryEnabled
-            )
-
-            AppearanceSettingsCard(
-                themeMode = uiState.themeMode,
-                onThemeModeChange = viewModel::updateThemeMode
-            )
-
-            InstanceCheckCard(
-                isChecking = isCheckingInstances,
-                permissionDenied = networkPermissionDenied,
-                onCheck = {
-                    if (ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.INTERNET
-                        ) == PackageManager.PERMISSION_GRANTED
+            item { SectionHeader("Appearance") }
+            item {
+                val appearanceCount = if (supportsDynamicColor) 3 else 2
+                SegmentedGroup(count = appearanceCount) {
+                    SegmentedListItem(
+                        shapes = shapes(0),
+                        colors = segmentedItemColors(),
+                        leadingContent = { SettingIcon(Icons.Outlined.Palette) },
+                        supportingContent = {
+                            ThemeModeSelector(
+                                selected = settings.themeMode,
+                                onSelect = viewModel::updateThemeMode,
+                                modifier = Modifier.padding(top = 12.dp)
+                            )
+                        }
                     ) {
-                        networkPermissionDenied = false
-                        viewModel.checkInstances()
-                    } else {
-                        showNetworkPermissionExplanation = true
+                        Text("Theme")
+                    }
+                    SwitchSetting(
+                        shapes = shapes(1),
+                        icon = Icons.Outlined.Contrast,
+                        title = "Pure black",
+                        summary = "Use true black in dark theme. Saves power on OLED screens.",
+                        checked = settings.pureBlackDark,
+                        onCheckedChange = viewModel::updatePureBlackDark
+                    )
+                    if (supportsDynamicColor) {
+                        SwitchSetting(
+                            shapes = shapes(2),
+                            icon = Icons.Outlined.BrightnessAuto,
+                            title = "Wallpaper colors",
+                            summary = "Match the app's colors to your wallpaper.",
+                            checked = settings.dynamicColor,
+                            onCheckedChange = viewModel::updateDynamicColor
+                        )
                     }
                 }
-            )
-
-            InstanceSettingsCard(
-                title = "Nitter Instance",
-                description = "Choose your preferred Nitter instance for Twitter/X links",
-                instances = DefaultInstances.NITTER_INSTANCES,
-                selectedInstance = uiState.selectedNitterInstance,
-                customInstance = uiState.customNitterInstance,
-                customLabel = "Custom Nitter URL",
-                customPlaceholder = "e.g., nitter.example.com",
-                onSelectInstance = viewModel::selectNitterInstance,
-                onCustomInstanceChange = viewModel::updateCustomNitterInstance,
-                availability = instanceAvailability
-            )
-
-            InstanceSettingsCard(
-                title = "Invidious Instance",
-                description = "Choose your preferred Invidious instance for YouTube links",
-                instances = DefaultInstances.INVIDIOUS_INSTANCES,
-                selectedInstance = uiState.selectedInvidiousInstance,
-                customInstance = uiState.customInvidiousInstance,
-                customLabel = "Custom Invidious URL",
-                customPlaceholder = "e.g., invidious.example.com",
-                onSelectInstance = viewModel::selectInvidiousInstance,
-                onCustomInstanceChange = viewModel::updateCustomInvidiousInstance,
-                availability = instanceAvailability
-            )
-
-            InstanceSettingsCard(
-                title = "Reddit Frontend",
-                description = "Choose your preferred privacy frontend for Reddit links",
-                instances = DefaultInstances.REDLIB_INSTANCES,
-                selectedInstance = uiState.selectedRedlibInstance,
-                customInstance = uiState.customRedlibInstance,
-                customLabel = "Custom Reddit frontend URL",
-                customPlaceholder = "e.g., redlib.example.com",
-                onSelectInstance = viewModel::selectRedlibInstance,
-                onCustomInstanceChange = viewModel::updateCustomRedlibInstance,
-                availability = instanceAvailability
-            )
-
-            InstanceSettingsCard(
-                title = "Medium Frontend",
-                description = "Choose your preferred privacy frontend for Medium links",
-                instances = DefaultInstances.SCRIBE_INSTANCES,
-                selectedInstance = uiState.selectedScribeInstance,
-                customInstance = uiState.customScribeInstance,
-                customLabel = "Custom Medium frontend URL",
-                customPlaceholder = "e.g., medium.example.com",
-                onSelectInstance = viewModel::selectScribeInstance,
-                onCustomInstanceChange = viewModel::updateCustomScribeInstance,
-                availability = instanceAvailability
-            )
-
-        }
-    }
-}
-
-@Composable
-private fun InstanceCheckCard(
-    isChecking: Boolean,
-    permissionDenied: Boolean,
-    onCheck: () -> Unit
-) {
-    Card {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text("Instance availability", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Request a sample page from every built-in instance and custom address. A response does not guarantee that every page works. Results are not saved.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (permissionDenied) {
-                Text(
-                    "Network access is denied. Allow Network in Linkahest's app permissions to check instances.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error
-                )
             }
-            Button(onClick = onCheck, enabled = !isChecking) {
-                if (isChecking) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.width(18.dp),
-                        strokeWidth = 2.dp
+
+            item { SectionHeader("Privacy") }
+            item {
+                SegmentedGroup(count = 1) {
+                    SwitchSetting(
+                        shapes = shapes(0),
+                        icon = Icons.Outlined.History,
+                        title = "Save history",
+                        summary = "Keep transformed links on this device. Turning this off deletes saved history.",
+                        checked = settings.historyEnabled,
+                        onCheckedChange = viewModel::updateHistoryEnabled
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
                 }
-                Text(if (isChecking) "Checking..." else "Check all instances")
+            }
+
+            item { SectionHeader("Link frontends") }
+            item {
+                SegmentedGroup(count = Frontend.entries.size) {
+                    Frontend.entries.forEachIndexed { index, frontend ->
+                        SegmentedListItem(
+                            onClick = { onOpenFrontend(frontend) },
+                            shapes = shapes(index),
+                            colors = segmentedItemColors(),
+                            leadingContent = { ShapedIcon(frontend.icon, shape = frontend.shape) },
+                            trailingContent = {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                            },
+                            supportingContent = {
+                                Text(
+                                    "${frontend.frontendName} · ${frontend.effectiveInstance(settings)}",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        ) {
+                            Text(frontend.service)
+                        }
+                    }
+                }
+            }
+
+            item { SectionHeader("About") }
+            item {
+                SegmentedGroup(count = 4) {
+                    SegmentedListItem(
+                        shapes = shapes(0),
+                        colors = segmentedItemColors(),
+                        leadingContent = { SettingIcon(Icons.Outlined.Info) },
+                        supportingContent = { Text("Version ${appVersion(context)}") }
+                    ) {
+                        Text("Linkahest")
+                    }
+                    LinkSetting(
+                        shapes = shapes(1),
+                        icon = Icons.Outlined.Code,
+                        title = "Source code",
+                        summary = "github.com/circumspace/linkahest",
+                        onClick = { context.openUrl(SOURCE_URL) }
+                    )
+                    LinkSetting(
+                        shapes = shapes(2),
+                        icon = Icons.Outlined.Person,
+                        title = "Follow hermeticvm",
+                        summary = "On Nostr",
+                        onClick = { context.openUrl(NOSTR_URL) }
+                    )
+                    SegmentedListItem(
+                        onClick = { showSupport = true },
+                        shapes = shapes(3),
+                        colors = segmentedItemColors(),
+                        leadingContent = { SettingIcon(Icons.Outlined.Favorite) },
+                        trailingContent = {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+                        },
+                        supportingContent = { Text("Lightning or Monero") }
+                    ) {
+                        Text("Support development")
+                    }
+                }
             }
         }
     }
-}
 
-@Composable
-private fun AppearanceSettingsCard(
-    themeMode: String,
-    onThemeModeChange: (String) -> Unit
-) {
-    Card {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text(
-                text = "Appearance",
-                style = MaterialTheme.typography.titleMedium
-            )
-
-            Text(
-                text = "Choose whether Linkahest follows your device theme or stays in light or dark mode.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Column(modifier = Modifier.selectableGroup()) {
-                ThemeModeRow(
-                    label = "Auto",
-                    selected = themeMode == ThemeModes.SYSTEM,
-                    onClick = { onThemeModeChange(ThemeModes.SYSTEM) }
-                )
-                ThemeModeRow(
-                    label = "Light",
-                    selected = themeMode == ThemeModes.LIGHT,
-                    onClick = { onThemeModeChange(ThemeModes.LIGHT) }
-                )
-                ThemeModeRow(
-                    label = "Dark",
-                    selected = themeMode == ThemeModes.DARK,
-                    onClick = { onThemeModeChange(ThemeModes.DARK) }
-                )
-            }
-        }
+    if (showSupport) {
+        SupportSheet(onDismiss = { showSupport = false })
     }
 }
 
 @Composable
-private fun ThemeModeRow(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(
-                selected = selected,
-                onClick = onClick,
-                role = Role.RadioButton
-            )
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        RadioButton(
-            selected = selected,
-            onClick = null
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium
-        )
+internal fun BackButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
     }
 }
 
 @Composable
-private fun PrivacySettingsCard(
-    historyEnabled: Boolean,
-    onHistoryEnabledChange: (Boolean) -> Unit
-) {
-    Card {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "Save transformation history",
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    text = "When off, transformed links are not stored. Turning this off clears existing history.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Switch(
-                checked = historyEnabled,
-                onCheckedChange = onHistoryEnabledChange
-            )
-        }
-    }
+private fun SettingIcon(icon: ImageVector) {
+    Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
-private fun InstanceSettingsCard(
+private fun SwitchSetting(
+    shapes: androidx.compose.material3.ListItemShapes,
+    icon: ImageVector,
     title: String,
-    description: String,
-    instances: List<String>,
-    selectedInstance: String,
-    customInstance: String,
-    customLabel: String,
-    customPlaceholder: String,
-    onSelectInstance: (String) -> Unit,
-    onCustomInstanceChange: (String) -> Unit,
-    availability: Map<String, InstanceAvailability>
+    summary: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
 ) {
-    Card {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium
-            )
-
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Column(modifier = Modifier.selectableGroup()) {
-                instances.forEach { instance ->
-                    InstanceRow(
-                        label = instanceLabel(instance),
-                        availability = availability[instance],
-                        selected = selectedInstance == instance,
-                        onClick = { onSelectInstance(instance) }
-                    )
-                }
-
-                InstanceRow(
-                    label = "Custom instance",
-                    availability = availability[customInstance],
-                    selected = selectedInstance == "custom",
-                    onClick = { onSelectInstance("custom") }
-                )
-
-                if (selectedInstance == "custom") {
-                    OutlinedTextField(
-                        value = customInstance,
-                        onValueChange = onCustomInstanceChange,
-                        label = { Text(customLabel) },
-                        placeholder = { Text(customPlaceholder) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 32.dp),
-                        singleLine = true
-                    )
-                }
-            }
-        }
+    SegmentedListItem(
+        onClick = { onCheckedChange(!checked) },
+        shapes = shapes,
+        colors = segmentedItemColors(),
+        modifier = Modifier.semantics {
+            role = Role.Switch
+            toggleableState = ToggleableState(checked)
+        },
+        leadingContent = { SettingIcon(icon) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        supportingContent = { Text(summary) }
+    ) {
+        Text(title)
     }
 }
 
 @Composable
-private fun InstanceRow(
-    label: String,
-    availability: InstanceAvailability?,
-    selected: Boolean,
+private fun LinkSetting(
+    shapes: androidx.compose.material3.ListItemShapes,
+    icon: ImageVector,
+    title: String,
+    summary: String,
     onClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(
-                selected = selected,
-                onClick = onClick,
-                role = Role.RadioButton
-            )
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+    SegmentedListItem(
+        onClick = onClick,
+        shapes = shapes,
+        colors = segmentedItemColors(),
+        leadingContent = { SettingIcon(icon) },
+        trailingContent = {
+            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
+        },
+        supportingContent = { Text(summary) }
     ) {
-        RadioButton(
-            selected = selected,
-            onClick = null
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Column {
-            Text(text = label, style = MaterialTheme.typography.bodyMedium)
-            availability?.let {
-                Text(
-                    text = when (it) {
-                        InstanceAvailability.CHECKING -> "Checking"
-                        InstanceAvailability.RESPONDING -> "Responding"
-                        InstanceAvailability.NOT_RESPONDING -> "Not responding"
-                    },
-                    color = when (it) {
-                        InstanceAvailability.RESPONDING -> MaterialTheme.colorScheme.primary
-                        InstanceAvailability.NOT_RESPONDING -> MaterialTheme.colorScheme.error
-                        InstanceAvailability.CHECKING -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    fontSize = 12.sp
+        Text(title)
+    }
+}
+
+private data class ThemeOption(val mode: String, val label: String, val icon: ImageVector)
+
+private val themeOptions = listOf(
+    ThemeOption(ThemeModes.SYSTEM, "System", Icons.Outlined.BrightnessAuto),
+    ThemeOption(ThemeModes.LIGHT, "Light", Icons.Outlined.LightMode),
+    ThemeOption(ThemeModes.DARK, "Dark", Icons.Outlined.DarkMode)
+)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ThemeModeSelector(
+    selected: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+    ) {
+        themeOptions.forEachIndexed { index, option ->
+            val isSelected = selected == option.mode
+            ToggleButton(
+                checked = isSelected,
+                onCheckedChange = { onSelect(option.mode) },
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { role = Role.RadioButton },
+                shapes = when (index) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    themeOptions.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                }
+            ) {
+                Icon(
+                    option.icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(ToggleButtonDefaults.IconSize)
                 )
+                Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
+                Text(option.label, maxLines = 1)
             }
         }
     }
 }
 
-private fun instanceLabel(instance: String): String {
-    val normalized = normalizeInstance(instance)
-    return when {
-        isRedirectingInstance(normalized) -> "$instance (redirecting)"
-        else -> instance
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SupportSheet(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    fun copy(label: String, value: String) {
+        scope.launch {
+            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, value)))
+        }
     }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 16.dp)
+                .navigationBarsPadding()
+                .padding(bottom = 24.dp)
+        ) {
+            Text(
+                "Support Linkahest",
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Donations keep maintenance going. Thank you.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+            Spacer(Modifier.height(20.dp))
+            SegmentedGroup(count = 2) {
+                SegmentedListItem(
+                    onClick = {
+                        if (!context.openUrl("lightning:$LIGHTNING_ADDRESS")) {
+                            copy("Lightning address", LIGHTNING_ADDRESS)
+                            context.toast("No Lightning wallet found. Address copied.")
+                        }
+                    },
+                    shapes = shapes(0),
+                    colors = segmentedItemColors(),
+                    leadingContent = {
+                        ShapedIcon(
+                            Icons.Filled.Bolt,
+                            shape = MaterialShapes.Burst,
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    },
+                    trailingContent = {
+                        IconButton(onClick = { copy("Lightning address", LIGHTNING_ADDRESS) }) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy Lightning address")
+                        }
+                    },
+                    supportingContent = { Text(LIGHTNING_ADDRESS) }
+                ) {
+                    Text("Lightning")
+                }
+                SegmentedListItem(
+                    onClick = {
+                        if (!context.openUrl("monero:$MONERO_ADDRESS")) {
+                            copy("Monero address", MONERO_ADDRESS)
+                            context.toast("No Monero wallet found. Address copied.")
+                        }
+                    },
+                    shapes = shapes(1),
+                    colors = segmentedItemColors(),
+                    leadingContent = {
+                        Image(
+                            painter = painterResource(R.drawable.monero256),
+                            contentDescription = null,
+                            modifier = Modifier.size(40.dp)
+                        )
+                    },
+                    trailingContent = {
+                        IconButton(onClick = { copy("Monero address", MONERO_ADDRESS) }) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy Monero address")
+                        }
+                    },
+                    supportingContent = {
+                        Text(MONERO_ADDRESS, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
+                    }
+                ) {
+                    Text("Monero")
+                }
+            }
+        }
+    }
+}
+
+internal fun Context.openUrl(url: String): Boolean = try {
+    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    true
+} catch (_: Exception) {
+    false
+}
+
+internal fun Context.toast(message: String) {
+    Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+}
+
+private fun appVersion(context: Context): String = try {
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+} catch (_: Exception) {
+    ""
 }

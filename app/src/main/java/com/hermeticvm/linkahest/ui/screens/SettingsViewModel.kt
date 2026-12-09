@@ -5,11 +5,13 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.hermeticvm.linkahest.data.models.UserSettings
 import com.hermeticvm.linkahest.data.models.DefaultInstances
+import com.hermeticvm.linkahest.data.models.Frontend
 import com.hermeticvm.linkahest.data.repository.InstanceAvailabilityRepository
 import com.hermeticvm.linkahest.data.repository.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -96,58 +98,62 @@ class SettingsViewModel(
         }
     }
 
-    fun checkInstances() {
+    fun updatePureBlackDark(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.updatePureBlackDark(enabled)
+        }
+    }
+
+    fun updateDynamicColor(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.updateDynamicColor(enabled)
+        }
+    }
+
+    fun selectInstance(frontend: Frontend, instance: String) = when (frontend) {
+        Frontend.YOUTUBE -> selectInvidiousInstance(instance)
+        Frontend.TWITTER -> selectNitterInstance(instance)
+        Frontend.REDDIT -> selectRedlibInstance(instance)
+        Frontend.MEDIUM -> selectScribeInstance(instance)
+    }
+
+    fun updateCustomInstance(frontend: Frontend, instance: String) = when (frontend) {
+        Frontend.YOUTUBE -> updateCustomInvidiousInstance(instance)
+        Frontend.TWITTER -> updateCustomNitterInstance(instance)
+        Frontend.REDDIT -> updateCustomRedlibInstance(instance)
+        Frontend.MEDIUM -> updateCustomScribeInstance(instance)
+    }
+
+    fun checkInstances(frontend: Frontend) {
         if (_isCheckingInstances.value) return
 
-        viewModelScope.launch {
-            val settings = _uiState.value
-            val targets = (
-                DefaultInstances.NITTER_INSTANCES.map { InstanceProbeTarget(it, "/jack") } +
-                    DefaultInstances.INVIDIOUS_INSTANCES.map {
-                        InstanceProbeTarget(it, "/watch?v=dQw4w9WgXcQ")
-                    } +
-                    DefaultInstances.REDLIB_INSTANCES.map { InstanceProbeTarget(it, "/r/privacy") } +
-                    DefaultInstances.SCRIBE_INSTANCES.map {
-                        InstanceProbeTarget(it, "/@ftrain/big-data-small-effort-b62607a43a8c")
-                    } +
-                    listOf(
-                        InstanceProbeTarget(settings.customNitterInstance, "/jack"),
-                        InstanceProbeTarget(
-                            settings.customInvidiousInstance,
-                            "/watch?v=dQw4w9WgXcQ"
-                        ),
-                        InstanceProbeTarget(settings.customRedlibInstance, "/r/privacy"),
-                        InstanceProbeTarget(
-                            settings.customScribeInstance,
-                            "/@ftrain/big-data-small-effort-b62607a43a8c"
-                        )
-                    ).filter { it.instance.isNotBlank() }
-                ).distinctBy { it.instance }
+        val targets = (frontend.instances + frontend.customInstance(_uiState.value))
+            .map(::normalizeInstance)
+            .filter { it.isNotBlank() }
+            .distinct()
 
+        viewModelScope.launch {
             _isCheckingInstances.value = true
             try {
-                _instanceAvailability.value = targets.associate { target ->
-                    target.instance to InstanceAvailability.CHECKING
+                _instanceAvailability.update { current ->
+                    current + targets.associateWith { InstanceAvailability.CHECKING }
                 }
-                val results = targets.map { target ->
+                val results = targets.map { instance ->
                     async(Dispatchers.IO) {
-                        target.instance to if (availabilityRepository.isAvailable(
-                                target.instance,
-                                target.probePath
-                            )) {
+                        val available = availabilityRepository.isAvailable(instance, frontend.probePath)
+                        instance to if (available) {
                             InstanceAvailability.RESPONDING
                         } else {
                             InstanceAvailability.NOT_RESPONDING
                         }
                     }
                 }.awaitAll().toMap()
-                _instanceAvailability.value = results
+                _instanceAvailability.update { current -> current + results }
             } finally {
                 _isCheckingInstances.value = false
             }
         }
     }
-
 }
 
 enum class InstanceAvailability {
@@ -155,8 +161,6 @@ enum class InstanceAvailability {
     RESPONDING,
     NOT_RESPONDING
 }
-
-private data class InstanceProbeTarget(val instance: String, val probePath: String)
 
 fun normalizeInstance(instance: String): String {
     return instance
@@ -166,11 +170,8 @@ fun normalizeInstance(instance: String): String {
         .trimEnd('/')
 }
 
-fun isRedirectingInstance(instance: String): Boolean {
-    val normalized = normalizeInstance(instance)
-    return normalized in DefaultInstances.NITTER_REDIRECTORS ||
-        normalized == "redirect.invidious.io"
-}
+fun isRedirectingInstance(instance: String): Boolean =
+    normalizeInstance(instance) in DefaultInstances.NITTER_REDIRECTORS
 
 class SettingsViewModelFactory(
     private val settingsRepository: SettingsRepository
