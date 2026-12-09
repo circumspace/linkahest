@@ -32,15 +32,9 @@ jobs:
             >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
       - name: Test, lint, and build
         run: ./gradlew test lint assembleDebug
+      # Gitea 28 stalls artifact uploads with every action version; GitHub keeps the APK.
       - if: github.server_url == 'https://github.com'
         uses: actions/upload-artifact@v7
-        timeout-minutes: 10
-        with:
-          name: linkahest-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-      # Gitea 28 stalls v4+ chunked artifact uploads after the first block.
-      - if: github.server_url != 'https://github.com'
-        uses: actions/upload-artifact@v3
         timeout-minutes: 10
         with:
           name: linkahest-debug
