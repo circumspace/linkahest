@@ -19,7 +19,7 @@ jobs:
           java-version: 21
       - uses: android-actions/setup-android@v4
       - name: Install Android SDK
-        run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+        run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v5
       # Gitea runs this on daemon, whose jobs share a 4 GB cap; a separate Kotlin
       # compiler JVM next to the Gradle daemon does not fit.
