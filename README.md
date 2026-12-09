@@ -5,12 +5,12 @@
 [![Kotlin](https://img.shields.io/badge/Language-Kotlin-purple.svg)](https://kotlinlang.org)
 
 <p align="center">
-  <img src="app/src/main/res/drawable-nodpi/app_icon.png" alt="Linkahest app icon" width="160">
+  <img src="docs/screenshots/icon.png" alt="Linkahest app icon" width="160">
 </p>
 
 <p align="center">
   <a href="https://zapstore.dev/apps/com.hermeticvm.linkahest">
-    <img src="https://zapstore.dev/images/get-it-on-zapstore.svg" alt="Get it on Zapstore" height="56">
+    <img src="https://zapstore.dev/public/get-it-on-zapstore.svg" alt="Get it on Zapstore" height="56">
   </a>
 </p>
 
